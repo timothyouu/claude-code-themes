@@ -136,12 +136,12 @@ for (const key of expected) {
     const stops = ['walltop', 'wallmid', 'wallbottom'].map(role => rgb(palette[role]));
     const choose = mode === 'light' ? Math.min : Math.max;
     let gradientBound = [0, 1, 2].map(channel => choose(...stops.map(color => color[channel])));
-    for (const [role, alpha] of [['glowcool', .22], ['glowrose', .15], ['glowfloor', .22], ['shade', .10], ['shade', .055], ['depth', .075]]) {
+    for (const [role, alpha] of [['glowcool', .15], ['glowrose', .12], ['glowfloor', .16], ['shade', .10], ['shade', .055], ['depth', .075]]) {
       const color = rgb(palette[role]);
       gradientBound = gradientBound.map((channel, index) => choose(channel, channel * (1-alpha) + color[index] * alpha));
     }
     const extreme = mode === 'light' ? 0 : 255;
-    const artOpacity = mode === 'light' ? .33 : .27;
+    const artOpacity = mode === 'light' ? .40 : .35;
     const worstBackground = gradientBound.map(channel => channel * (1 - artOpacity) + extreme * artOpacity);
     for (const role of ['ink', 'soft']) {
       const ratio = contrast(rgb(palette[role]), worstBackground);
@@ -468,6 +468,8 @@ def check_scene(document, root):
     assert 'room-print' not in patterns and not any(element.get('data-texture') == 'wall-print' for element in root.iter()), label + ': background wallpaper dots must be absent'
     definitions = next(element for element in root if name(element) == 'defs')
     gradients = {element.get('id'): element for element in root.iter() if name(element) in ('radialGradient','linearGradient')}
+    practical = gradients.pop('window-practical')
+    assert name(practical) == 'radialGradient' and [stop.get('stop-opacity') for stop in practical] == ['.66','.28','0'], label + ': local lighting must fade to nothing'
     assert set(gradients) == {'room-wall','room-cool','room-rose','room-floor','room-corner','room-floor-edge','composer-blend'}, label + ': background must use only its controlled gradients'
     assert all(element in definitions for element in gradients.values()), label + ': background gradients must be defined directly at root'
     wall = gradients['room-wall']
@@ -475,7 +477,7 @@ def check_scene(document, root):
     assert len(wall) == 3, label + ': wall needs its three graduated colors'
     for stop, offset, role in zip(wall,[0,.55,1],['walltop','wallmid','wallbottom']):
         assert name(stop) == 'stop' and math.isclose(float(stop.get('offset')),offset) and stop.get('stop-color') == paints[role] and float(stop.get('stop-opacity','1')) == 1, label + ': wall stop differs from its semantic palette'
-    for identity, role, alpha, cx, cy, radius in [('room-cool','glowcool',.22,.5,.12,.72),('room-rose','glowrose',.15,.5,.57,.69),('room-floor','glowfloor',.22,.5,.77,.65)]:
+    for identity, role, alpha, cx, cy, radius in [('room-cool','glowcool',.15,.5,.12,.72),('room-rose','glowrose',.12,.5,.57,.69),('room-floor','glowfloor',.16,.5,.77,.65)]:
         gradient = gradients[identity]
         assert name(gradient) == 'radialGradient' and all(math.isclose(float(gradient.get(key)),expected) for key,expected in [('cx',cx),('cy',cy),('r',radius)]), label + ': atmospheric glow geometry differs from contrast assumptions'
         assert len(gradient) == 3, label + ': glow must have three continuous fade stops'
@@ -499,34 +501,64 @@ def check_scene(document, root):
     assert len(mask) == 2, label + ': art mask must contain two uniform fields'
     white, protection = mask
     assert name(white) == 'rect' and white.get('fill') == 'white' and white.get('width') == '100%' and white.get('height') == '100%', label + ': mask must cover the whole backdrop consistently'
-    alpha = '.67' if document['appearance'] == 'light' else '.73'
-    shield = 'light-dark(rgba(0,0,0,.67),rgba(0,0,0,.73))' if document['appearance'] == 'auto' else f'rgba(0,0,0,{alpha})'
+    alpha = '.60' if document['appearance'] == 'light' else '.65'
+    shield = 'light-dark(rgba(0,0,0,.60),rgba(0,0,0,.65))' if document['appearance'] == 'auto' else f'rgba(0,0,0,{alpha})'
     assert name(protection) == 'rect' and protection.get('width') == '100%' and protection.get('height') == '100%' and protection.get('fill') == shield, label + ': both rooms must use equal contrast protection'
     art_groups = [element for element in root if element.get('mask') == 'url(#chat-protection)']
     assert len(art_groups) == 1 and name(art_groups[0]) == 'g', label + ': protection mask must wrap only the art group'
-    margins = list(art_groups[0])
+    stage, rooms = art_groups[0]
+    assert stage.get('data-window-scenery') == '' and rooms.get('data-desktop-rooms') == '', label + ': foreground and rooms need separate responsive layers'
+    lighting, outer, canopy, worktop = stage
+    assert worktop.get('data-prompt-anchor') == '' and worktop.get('y') == '100%' and worktop.get('overflow') == 'visible', label + ': worktop must anchor to the bottom edge'
+    foreground, left_detail, right_detail = worktop
+    assert outer.get('data-window-outer') == '' and [item.get('data-outer-detail') for item in outer] == ['left','right'], label + ': closed sidebars must reveal both edge details'
+    assert lighting.get('data-window-light') == '' and len(lighting) == 3, label + ': expected matching local lights on the two sides'
+    for index, x in enumerate(('6%', '57%'), 1):
+        light = lighting[index]
+        assert light.get('x') == x and light.get('width') == '37%' and light.get('fill') == 'url(#window-practical)', label + ': local light must remain out of the center'
+    for side, detail in zip(('left', 'right'), (left_detail, right_detail)):
+        assert detail.get('data-foreground-detail') == side, label + ': foreground motion must be localized'
+        highlight = detail[0][0]
+        assert highlight.get('data-foreground-motion') == '', label + ': foreground accent missing'
+        steps = [element for element in highlight if name(element) == 'animate']
+        assert len(steps) == int(document['motion']), label + ': foreground accents must respect still mode'
+        if steps:
+            assert steps[0].get('attributeName') == 'opacity', label + ': foreground accent must softly pulse'
+    assert canopy.get('data-window-canopy') == '' and canopy.get('width') == '100%' and canopy.get('y') == '43', label + ': canopy must reach the full window edges'
+    assert foreground.get('data-window-foreground') and foreground.get('width') == '100%' and foreground.get('y') == '-126' and foreground.get('height') == '42', label + ': themed foreground must end before the native composer'
+    face = patterns['window-face']
+    assert face.get('height') == '1' and face.get('patternUnits') == 'objectBoundingBox', label + ': foreground panels must form one continuous row'
+    window_motion = [element for element in canopy.iter() if element.get('data-window-motion')]
+    assert len(window_motion) == 4, label + ': expected two tiny ornaments at each side'
+    for ornament in window_motion:
+        steps = [element for element in ornament if name(element) == 'animateTransform']
+        assert len(steps) == int(document['motion']), label + ': ornaments must support still mode'
+        if steps:
+            assert steps[0].get('type') == 'rotate' and steps[0].get('repeatCount') == 'indefinite', label + ': canopy motion must stay local to each pivot'
+    margins = list(rooms)
     assert [margin.get('data-room') for margin in margins] == ['left','right'], label + ': independent side panels required'
     for side, anchor in zip(['left','right'], margins):
-        assert anchor.get('height') == '74%' and anchor.get('overflow') == 'visible' and len(anchor) == 2, label + ': responsive edge anchor required'
+        assert anchor.get('height') == '77%' and anchor.get('y') == '43' and anchor.get('overflow') == 'visible' and len(anchor) == 1, label + ': responsive edge anchor required'
         assert anchor.get('x') == ('0' if side == 'left' else '100%'), label + ': edge anchor must preserve rail clearance'
-        margin, inner = anchor
-        assert inner.get('data-inner-room') == '' and inner.get('x') == ('506' if side == 'left' else '-650'), label + ': inner trim must adjoin the room'
+        assert anchor[0].get('data-room-scale') == '', label + ': room geometry must resize as a group'
+        margin, inner = anchor[0]
+        assert inner.get('data-inner-room') == '' and inner.get('x') == ('546' if side == 'left' else '-690'), label + ': inner trim must adjoin the room'
         assert inner.get('width') == '56' and inner.get('height') == '100%' and inner.get('overflow') == 'hidden', label + ': secondary detail must stay in its allotted side'
         assert len(inner) == 1 and inner[0].get('data-activity'), label + ': each side must have a scene-specific prop'
         prop = inner[0]
         assert len(prop) == 3 and len(prop[2]) == (2 if document['motion'] else 1), label + ': each prop needs a still pose and only one animated detail'
         if document['motion']:
             assert name(prop[2][0]) in ('animate', 'animateTransform'), label + ': prop highlight must actually animate'
-        assert margin.get('x') == ('246' if side == 'left' else '-594') and margin.get('width') == '260', label + ': room must remain inside default rails'
+        assert margin.get('x') == ('246' if side == 'left' else '-634') and margin.get('width') == '300', label + ': room must remain inside default rails'
         assert name(margin) == 'svg' and margin.get('overflow') == 'hidden' and margin.get('viewBox') == '-8 20 280 770', label + ': bounded art panel required'
         validate_art({'label':label,'kind':'scene','paint_values':paints},margin,patterns)
         authored = [element for element in margin if element.get('data-dither')]
         assert len(authored) == 1 and canonical(authored[0],paints) == canonical(art_sources[document['scene']+'/'+side][0],paints), label + ': room/body/eye geometry changed beyond blink wrapping'
     footer = background[-1]
     fade = gradients['composer-blend']
-    assert [stop.get('stop-color') for stop in fade] == [paints['wallmid']]*3, label + ': footer must match native surface colors'
-    assert [stop.get('stop-opacity','1') for stop in fade] == ['0','1','1'], label + ': footer blend must become opaque before expanded composer'
-    assert footer.get('y') == '72%' and footer.get('height') == '28%', label + ': footer must scale with the viewport'
+    assert [stop.get('stop-color') for stop in fade] == [paints['wallmid']]*4, label + ': footer must match native surface colors'
+    assert [stop.get('stop-opacity','1') for stop in fade] == ['0','.58','1','1'] and [stop.get('offset') for stop in fade] == ['0','.36','.52','1'], label + ': footer must fade gradually and match the composer surface'
+    assert footer.get('y') == '54%' and footer.get('height') == '46%', label + ': footer must scale with the viewport'
     depth = next(element for element in root if element.get('data-room-depth'))
     expected_depth = 'outdoors' if document['scene'] in ('skateboard', 'cape', 'kite') else 'indoors'
     assert depth.get('data-room-depth') == expected_depth and depth.get('opacity') == '.075' and depth.get('stroke') == paints['depth'], label + ': depth lines must stay subdued under chat'
@@ -569,7 +601,7 @@ for document in json.load(sys.stdin):
 assert len(used_art_roles) >= 3, 'Collection must use multiple actual semantic freckle colors'
 assert glass_windows >= 1, 'Expected actual upstream graduated glass recipe in room windows'
 print('Verified reference freckle paints: ' + ', '.join(sorted(used_art_roles)))
-print('Validated original dot ratios at .85 scale, room/eye fingerprints, pane-clipped near/far rain, all 25 art layers and 72 outputs; continuous background is unmasked and the art opacity is uniform at .33 in light mode and .27 in dark mode.')
+print('Validated original dot ratios at .85 scale, room/eye fingerprints, pane-clipped near/far rain, all 25 art layers and 72 outputs; continuous background is unmasked and the art opacity is uniform at .40 in light mode and .35 in dark mode.')
 `;
 const validation = spawnSync('python3', ['-c', python], { input: JSON.stringify(documents), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 if (validation.error) throw validation.error;

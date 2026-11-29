@@ -7,8 +7,10 @@ const soft = 'var(--soft)';
 const line = 'var(--line)';
 const panel = 'var(--panel)';
 const accent = 'var(--accent)';
+const warm = 'var(--warm)';
+const leafPaint = 'var(--leaf)';
 const g = (x, y, children, scale = 1) => `<g transform="translate(${x} ${y}) scale(${scale})">${children}</g>`;
-const p = (d, fill = 'none', stroke = ink, width = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const p = (d, fill = 'none', stroke = ink, width = 1.5, opacity = 1) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"${opacity !== 1 ? ` opacity="${opacity}"` : ''} stroke-linecap="round" stroke-linejoin="round"/>`;
 const r = (x, y, w, h, fill = paper, stroke = ink, radius = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
 const c = (x, y, radius, fill = 'none', stroke = ink, width = 1.5) => `<circle cx="${x}" cy="${y}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
 const dots = (x, y, w, h, opacity = .38) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#dots)" opacity="${opacity}"/>`;
@@ -22,7 +24,7 @@ const books = (x, y, count = 8, height = 43) => {
   for (let i = 0; i < count; i++) {
     const w = 9 + (i % 3) * 2;
     const h = height - (i % 4) * 4;
-    out += r(x + i * 15, y - h, w, h, i % 3 === 0 ? soft : paper) + p(`M${x + i * 15 + 2} ${y - h + 7}h${w - 4}M${x + i * 15 + 2} ${y - 7}h${w - 4}`, 'none', line, 1);
+    out += r(x + i * 15, y - h, w, h, [warm, soft, accent, leafPaint, paper][i % 5]) + p(`M${x + i * 15 + 2} ${y - h + 7}h${w - 4}M${x + i * 15 + 2} ${y - 7}h${w - 4}`, 'none', line, 1);
   }
   return out;
 };
@@ -50,7 +52,7 @@ function detectiveLeft() {
 function detectiveRight() {
   return windowFrame(35, 40, 188, 241) + g(40, 45, rain(5, 2, 173, 226)) +
     g(50, 193, p('M0 78V18L14 3L28 18V78M40 78V31H68V78M78 78V5H111V78M121 78V38H157V78', soft) + p('M5 36H23M48 46H60M86 19H102M86 32H102M129 49H150', 'none', ink, 1)) +
-    p('M147 312V366M123 367H170M150 312L177 341H122Z', soft) +
+    p('M147 321V367M124 367H170','none',ink,3) + p('M125 333L138 306H158L174 333Z',warm,line,2) + p('M125 333H174M141 340Q148 350 157 340','none',accent,3) +
     g(32, 483, r(0, 0, 196, 14, soft) + r(10, 14, 12, 182, panel) + r(173, 14, 12, 182, panel) + r(113, 27, 62, 59, paper) + r(113, 92, 62, 54, paper) + p('M136 52H151M136 114H151', 'none', ink, 2) + dots(114,147,58,29)) +
     g(51, 447, r(0, 0, 65, 32, paper) + p('M6 6H59M6 13H44M6 20H54', 'none', line, 1)) +
     mug(183,450,.8) + g(140,409,p('M0 34L16 0L33 34Z',soft)+r(6,28,21,10,paper)) +
@@ -72,7 +74,7 @@ function dizzyRight() {
   return g(130,35,p('M0 0V29M-76 29H76M-61 29V94M0 29V145M61 29V83','none',ink,1)+
     g(-62,109,p('M0 -17A18 18 0 1 0 16 11A21 21 0 0 1 0 -17Z',soft))+
     g(0,160,star(0,0,2))+c(61,99,14,paper)+dots(50,87,22,24,.4)+star(102,177,.55)) +
-    g(32,272,c(94,50,53,'none',line,.8)+p('M25 83Q98 -14 177 28Q197 48 150 70Q65 113 19 80Z','none',ink,1)+c(94,50,25,soft)+dots(72,29,44,42,.3)+c(35,77,5,paper))+
+    g(32,272,c(94,50,53,'none',line,.8)+p('M25 83Q98 -14 177 28Q197 48 150 70Q65 113 19 80Z','none',ink,1)+c(94,50,25,warm,line,2)+p('M72 43Q93 53 116 44M73 56Q92 66 114 57','none',accent,2)+c(35,77,5,paper))+
     star(56,399,.6)+star(205,419,.7)+c(127,432,2,ink,'none')+
     g(33,519,p('M0 155Q85 97 195 146L195 185H0Z',panel)+dots(0,153,195,31,.5)+r(8,142,178,12,paper)+p('M25 155V177M166 155V177','none',ink,3))+
     clawd(80,577,'dizzy',1.22)+
@@ -90,7 +92,7 @@ function libraryLeft() {
 function libraryRight() {
   return shelf(33,28,198,3)+
     g(66,312,r(0,0,131,117,paper)+dots(7,7,117,103,.3)+p('M21 88V46Q42 20 64 47Q89 20 110 46V88Q86 72 64 89Q43 72 21 88ZM64 47V89','none',ink,1.5)+star(64,24,.5))+
-    g(219,443,p('M0 0V245M-23 245H15M-9 9L-42 67H10Z',soft)+p('M-34 68H4','none',ink,3)+p('M-37 74L-59 135M-4 74L16 136','none',line,.8))+
+    g(219,443,p('M0 0V245M-23 245H15','none',ink,3)+p('M-9 9L-44 66H18Z',warm,line,2)+p('M-42 67H16M-23 68Q-21 82 -10 68','none',accent,3)+p('M-39 77L-62 135M12 77L29 136','none',warm,2))+
     g(34,573,p('M0 0Q-8 -22 13 -29H108Q128 -24 118 0L113 91H6Z',soft)+dots(8,3,104,76,.42)+p('M7 91L0 121M108 91L116 121','none',ink,3)+r(-9,20,22,62,paper,ink,8)+r(104,20,22,62,paper,ink,8))+
     clawd(61,572,'book',1.22)+
     g(172,677,c(0,0,28,paper)+p('M-20 7H21M-14 0H15','none',line)+p('M-17 28V44M17 28V44','none',ink,2)+mug(0,-27,.7))+
@@ -107,7 +109,7 @@ function bubbleLeft() {
     g(129,531,p('M-10 43V0H10V43','none',ink,2)+p('M0 0Q-17 -22 -36 7M0 0Q18 -23 36 7','none',ink,1)+p('M-36 8V24M36 8V24','none',line,1)+c(0,-5,7,paper))+
     c(73,524,10,'none',line,1)+c(192,562,5,'none',line,1)+pebble(49,699)+pebble(196,718,.7)+floor(736);
 }
-const bubble = (x,y,s=1) => g(x,y,c(0,0,23,'none',ink,1)+p('M-14 -13Q-6 -22 7 -17M14 12L17 7','none',line,2),s);
+const bubble = (x,y,s=1) => g(x,y,c(0,0,23,'none',soft,2)+p('M-14 -13Q-6 -22 7 -17','none',ink,3)+p('M10 16Q16 12 18 6','none',accent,3),s);
 function bubbleRight() {
   return p('M24 285V72Q125 -8 232 72V285M24 92H232M127 23V285M75 44V285M180 44V285', 'none',line,1)+
     g(164,29,p('M0 0V39','none',ink,1)+p('M-24 39H24L17 69H-17Z',soft)+leaf(-15,43,-45,.6)+leaf(14,48,52,.7)+p('M0 66Q-9 113 2 139Q14 162 2 183','none',ink,1)+leaf(2,126,45,.5)+leaf(3,158,-40,.55))+
@@ -119,7 +121,7 @@ function bubbleRight() {
     pot(32,690,.65)+pebble(151,710)+floor(731);
 }
 
-const skyline = (x,y,s=1) => g(x,y,p('M0 119V63H20V39H48V119H60V20H83V119H93V63H122V3H145V119H159V48H184V119H204V77H225V119Z',soft,line,1)+Array.from({length:14},(_,i)=>r(6+(i*17)%212,76-((i*13)%50),4,8,paper,'none')).join(''),s);
+const skyline = (x,y,s=1) => g(x,y,p('M0 119V63H20V39H48V119H60V20H83V119H93V63H122V3H145V119H159V48H184V119H204V77H225V119Z',soft,line,1)+[[9,76],[27,55],[34,79],[65,36],[71,62],[71,87],[103,78],[126,25],[135,48],[126,76],[165,67],[170,92],[210,91]].map(([x,y],i)=>r(x,y,5,9,i%3===0?warm:paper,'none')).join(''),s);
 function capeLeft() {
   return cloud(29,66,1.08)+cloud(135,173,.73)+c(204,44,19,'none',line,1)+
     skyline(12,305,1)+
@@ -140,19 +142,19 @@ function capeRight() {
 }
 
 const grasses = (x,y,count=12,s=1) => g(x,y,Array.from({length:count},(_,i)=>{const px=i*15;return p(`M${px} 0q-3 -17 -8 -23M${px} 0q0 -24 7 -33M${px} 0q7 -14 13 -16`,'none',i%3===0?ink:line,1);}).join(''),s);
-const kite = (x,y,s=1,tilt=0) => `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${s})">${p('M0 -36L25 0L0 40L-25 0Z',paper)}${p('M0 -36V40M-25 0H25','none',ink,1)}${p('M0 0L25 0L0 40Z',soft,line,1)}${p('M0 40Q-27 69 -2 91Q21 112 -8 135','none',ink,1)}${p('M-12 66L1 71L-10 78ZM1 99L15 106L1 112Z',paper)}</g>`;
+const kite = (x,y,s=1,tilt=0) => `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${s})">${p('M0 -36L25 0L0 40L-25 0Z',paper)}${p('M0 -36V40M-25 0H25','none',ink,1)}${p('M0 -36L25 0H0Z',warm,line,1)+p('M0 0L25 0L0 40Z',accent,line,1)+p('M0 0L-25 0L0 40Z',soft,line,1)+p('M0 -36V40M-25 0H25','none',ink,1.5)}${p('M0 40Q-27 69 -2 91Q21 112 -8 135','none',ink,1)}${p('M-12 66L1 71L-10 78ZM1 99L15 106L1 112Z',paper)}</g>`;
 function kiteLeft() {
   return cloud(21,46,.95)+cloud(148,216,.8)+
     g(91,150,`<g><animateTransform attributeName="transform" type="rotate" values="-3;3;-3" dur="16s" repeatCount="indefinite"/>${kite(0,0,.82,-13)}</g>`)+
     p('M9 358Q69 344 134 354M84 379Q142 365 220 370M22 289Q52 280 74 287','none',line,1)+
-    p('M0 550Q113 480 260 534V760H0Z',soft,line,1)+dots(0,561,260,199,.24)+
+    p('M0 550Q113 480 260 534V760H0Z',leafPaint,leafPaint,1,.55)+p('M0 559Q113 490 260 543','none',leafPaint,3)+
     g(62,429,p('M0 0V254M-9 254H9','none',ink,2)+p('M0 0Q45 -8 91 21L89 54Q40 22 0 33Z',paper)+p('M20 0L20 35M42 5L42 40M64 12L64 47','none',ink,1)+p('M90 22L121 18M91 37L124 40M90 53L116 64','none',ink,1))+
     grasses(3,714,16,.95)+g(185,639,p('M0 26V0M-13 13H13M-9 4L9 22M-9 22L9 4','none',ink,1)+c(0,13,4,paper))+pebble(139,704,1.2);
 }
 function kiteRight() {
   return cloud(12,79,.83)+cloud(138,42,1.02)+kite(173,232,.62,21)+
     p('M59 188Q38 211 67 220M28 275Q88 258 119 272M123 382Q179 363 238 374','none',line,1)+
-    p('M0 530Q125 474 260 539V760H0Z',soft,line,1)+dots(0,550,260,210,.25)+
+    p('M0 530Q125 474 260 539V760H0Z',leafPaint,leafPaint,1,.55)+p('M0 540Q125 485 260 549','none',leafPaint,3)+
     g(18,643,p('M18 0H176L208 63H-7Z',paper)+p('M23 9H179M17 22H185M10 35H191M2 48H198M47 0L33 63M80 0L76 63M113 0L118 63M146 0L162 63','none',line,1))+
     clawd(98,557,'kite',1.26)+p('M151 583Q202 459 173 268','none',ink,.8)+
     g(38,633,p('M-17 0H20L17 31H-14Z',soft)+p('M-17 6H19M-13 17H17M-8 0Q-6 -28 10 -25Q25 -21 16 0','none',ink,1)+p('M-7 1V28M5 1V28','none',line,1))+
