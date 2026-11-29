@@ -206,18 +206,20 @@ test('continuous gradient wall stays behind protected chat furniture', async () 
     assert.match(svg, /<linearGradient id="room-wall"/);
     for (const layer of ['wall','cool','rose','floor','corner']) assert(svg.includes(`width="100%" height="100%" fill="url(#room-${layer})"`));
     assert.match(svg, /<g mask="url\(#chat-protection\)" data-desktop-rooms=""><svg data-room="left"/);
-    assert.match(svg, /x="-610" width="1175" height="100%" fill="url\(#chat-fade\)" opacity=".80"/);
+    assert.match(svg, /<mask id="chat-protection"[^>]*><rect width="100%" height="100%" fill="white"\/><rect width="100%" height="100%" fill="rgba/);
     assert.match(svg, /data-room="right"/);
-    // Bound every possible continuous-lighting color, then allow 20% extreme
+    // Bound every possible continuous-lighting color, then allow the appearance-specific extreme
     // artwork through the mask. Peaks are conservatively allowed to coincide.
     const walls = ['walltop','wallmid','wallbottom'].map(role => channels(palette[role]));
     const extreme = scheme === 'light' ? Math.min : Math.max;
     let bound = walls[0].map((_,index) => extreme(...walls.map(wall => wall[index])));
-    for (const [role,alpha] of [['glowcool',.22],['glowrose',.15],['glowfloor',.22],['shade',.10]]) {
+    for (const [role,alpha] of [['glowcool',.22],['glowrose',.15],['glowfloor',.22],['shade',.10],['shade',.055]]) {
       const color=channels(palette[role]);
       bound=bound.map((value,index) => extreme(value,value*(1-alpha)+color[index]*alpha));
     }
-    const backdrop=hex(bound.map(value => value*.8+(scheme==='light'?0:255)*.2));
+    const opacity = scheme === 'light' ? .33 : .27;
+    assert(svg.includes(`fill="rgba(0,0,0,${scheme === 'light' ? '.67' : '.73'})"`));
+    const backdrop=hex(bound.map(value => value*(1-opacity)+(scheme==='light'?0:255)*opacity));
     for (const role of ['ink','soft']) assert(contrast(palette[role],backdrop)>=4.5, key+' '+scheme+' '+role+' gradient overlap contrast');
   }
 });

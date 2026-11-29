@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { scenesA } from '../themes/clawd-scenarios/hooks/scenes-a.mjs';
 import { scenesB } from '../themes/clawd-scenarios/hooks/scenes-b.mjs';
 import { clawd } from '../themes/clawd-scenarios/hooks/primitives.mjs';
-import { createReferenceTexture } from '../themes/clawd-scenarios/hooks/reference-texture.mjs';
+import { createReferenceTexture, PITCH, TEXTURE_SCALE } from '../themes/clawd-scenarios/hooks/reference-texture.mjs';
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -63,7 +63,7 @@ function compileLayer(source,prefix) {
   markup=markup.replace(/<(path|rect|circle|ellipse|polygon|polyline|line)\b([^>]*?)\/>/g,(_tag,name,attributes)=>{
     let attrs=attributes;
     // Clawd follows the sticker: a clean coral silhouette and solid black eyes.
-    // Fine halftone printing belongs to the surrounding furnishings.
+    // Halftone printing belongs to the surrounding furnishings.
     if(attr(attrs,'data-mascot')==='body') {
       return shape(name,put(put(attrs,'fill','#d97757'),'data-texture','mascot-solid'));
     }
@@ -85,13 +85,13 @@ function compileLayer(source,prefix) {
         return texture.dline(d,strokeRole,Number(width.toFixed(2)),attrs.trim());
       }
       attrs=put(attrs,'stroke',texture.dotPaint(0,strokeRole));
-      attrs=put(attrs,'stroke-width',2.07);
+      attrs=put(attrs,'stroke-width',4.6 * TEXTURE_SCALE);
       attrs=put(attrs,'data-texture','printed-edge');
       return shape(name,attrs);
     }
     const bounds=simpleBounds(name,attrs);
     const thin=bounds && Math.min(bounds.w,bounds.h)<11;
-    const base={ink:0,cool:1,accent:1,warm:1,leaf:0,panel:2,line:4,paper:4}[fillRole];
+    const base={ink:0,cool:1,accent:0,warm:0,leaf:0,panel:1,line:3,paper:3}[fillRole];
     const density=thin && fillRole!=='paper' && fillRole!=='line'?Math.max(0,base-1):base;
     // Filled objects get colored printed edges only where the source drew one.
     // This deliberately does not add an enclosing dark vector contour.
@@ -101,7 +101,7 @@ function compileLayer(source,prefix) {
       if(strokeRole==='ink' && fillRole!=='ink') edgeRole=fillRole==='paper'?'cool':fillRole==='panel'?'cool':fillRole;
       let edgeAttrs=put(attrs,'fill','none');
       edgeAttrs=put(edgeAttrs,'stroke',texture.dotPaint(0,edgeRole));
-      edgeAttrs=put(edgeAttrs,'stroke-width',1.98);
+      edgeAttrs=put(edgeAttrs,'stroke-width',4.4 * TEXTURE_SCALE);
       edgeAttrs=put(edgeAttrs,'data-texture','printed-edge');
       edge=shape(name,edgeAttrs);
     }
@@ -136,7 +136,7 @@ function compileLayer(source,prefix) {
     } else printed=texture.dotted(density,shape(name,put(fillAttrs,'data-density',density)));
     let wash='';
     if(bounds && bounds.w*bounds.h>8000 && ['cool','panel','warm'].includes(fillRole)) {
-      let washAttrs=put(fillAttrs,'opacity','.055');
+      let washAttrs=put(fillAttrs,'opacity','.10');
       washAttrs=put(washAttrs,'data-texture','soft-wash');
       wash=shape(name,washAttrs);
     }
@@ -208,4 +208,4 @@ if(args['contact-sheet'] || args['coffee-preview']) {
   }
   if(args['contact-sheet']) await sharp({create:{width:2080,height:Math.ceil(Object.keys(generated).length/4)*800,channels:3,background:palette.paper}}).composite(tiles).png().toFile(args['contact-sheet']);
 }
-console.log(JSON.stringify({output:destination,moduleSizes,totalBytes:Object.values(moduleSizes).reduce((a,b)=>a+b,0),style:'fine-freckled-reference-v5',cell:2.7,palette,sceneLengths,elapsedMs:Date.now()-started},null,2));
+console.log(JSON.stringify({output:destination,moduleSizes,totalBytes:Object.values(moduleSizes).reduce((a,b)=>a+b,0),style:'rainy-window-halftone',cell:PITCH * TEXTURE_SCALE,palette,sceneLengths,elapsedMs:Date.now()-started},null,2));

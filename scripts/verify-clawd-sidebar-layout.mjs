@@ -9,7 +9,7 @@ const browser = await chromium.launch({headless:true});
 try {
   const page = await browser.newPage();
   let total = 0;
-  for (const [width,height] of [[1707,984],[1366,768],[1100,700],[900,500]]) {
+  for (const [width,height] of [[1707,984],[1366,768],[1100,700],[1050,600]]) {
     await page.setViewportSize({width,height});
     for(const scene of Object.keys(SCENARIOS)) for(const mode of ['light','dark']) {
       await page.setContent('<body style="margin:0;height:100vh">'+buildScene(scene,mode,true));
@@ -30,22 +30,16 @@ try {
           svg.setCurrentTime(time);
           return [...svg.querySelectorAll('[data-mascot="body"]')].map(node => node.getBoundingClientRect().toJSON());
         });
-        const mask = svg.querySelector('#chat-protection svg rect');
-        const stops = [...svg.querySelectorAll('#chat-fade stop')];
-        const protectedFrom = innerWidth / 2 + mask.x.baseVal.value;
-        const protectedWidth = mask.width.baseVal.value;
-        const protectedLane = [
-          protectedFrom + stops[1].offset.baseVal * protectedWidth,
-          protectedFrom + stops[2].offset.baseVal * protectedWidth,
-        ];
-        return {left,right,bodies,hidden,protectedLane};
+        const shield = svg.querySelector('#chat-protection rect:last-child');
+        const glowCenters = [...svg.querySelectorAll('defs > radialGradient')].map(glow => glow.cx.baseVal.value);
+        return {left,right,bodies,hidden,shieldWidth:shield.width.baseVal.value,glowCenters};
       });
-      if (width >= 1020) {
+      if (width >= 1100) {
         assert(!room.hidden && room.bodies.length > 0);
+        assert.equal(room.shieldWidth, width);
+        assert(room.glowCenters.every(center => center === 0.5));
+        assert(room.left.right <= room.right.left);
         for(const [left,right] of [[0,0],[231,0],[0,319],[231,319]]) {
-          const chatCenter = (width + left - right) / 2;
-          assert(room.protectedLane[0] <= chatCenter - 384);
-          assert(room.protectedLane[1] >= chatCenter + 384);
           for(const box of [room.left,room.right]) {
             assert(box.left > left && box.right < width-right && box.bottom <= height*.74+1, JSON.stringify({scene,width,left,right,box}));
           }
