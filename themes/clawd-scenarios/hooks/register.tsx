@@ -82,7 +82,7 @@ async function apply($: EngineInterface, p: Preferences): Promise<string> {
     return 'off'
   }
   const result = await $.theme.set(lookFor(p))
-  return result.isDrawn ? 'drawn' : `not drawn: ${result.reason}`
+  return result.isDrawn ? 'applied' : `not applied: ${result.reason}`
 }
 
 const HELP = `Use /clawd-scene ${KEYS.join(' | ')}; auto | light | dark; on | off; still | motion; status. Combine choices, for example /clawd-scene kite dark still. Shortcuts: /clawd-light [scene] and /clawd-dark [scene].`
@@ -128,7 +128,7 @@ export const register: Register = on => {
     const p = await preferences($)
     if (p.enabled) {
       const status = await apply($, p)
-      if (status !== 'drawn' && e.surface !== 'terminal') $.ui.toast(`Clawd scenarios: ${status}`)
+      if (status !== 'applied' && e.surface !== 'terminal') $.ui.toast(`Clawd scenarios: ${status}`)
     }
     return next(e)
   })
@@ -145,7 +145,7 @@ export const register: Register = on => {
     if (p === null || !(await preferences($)).enabled) return next(e)
     const { Svg } = $.ui.resolve(e)
     return Svg({
-      source: buildScene(p.scene, p.appearance, p.motion),
+      source: buildScene(p.scene, p.appearance, p.motion, e.surface),
       alt: SCENARIOS[p.scene].description,
       isInteractive: true,
     })

@@ -467,7 +467,7 @@ def check_scene(document, root):
     assert 'room-print' not in patterns and not any(element.get('data-texture') == 'wall-print' for element in root.iter()), label + ': background wallpaper dots must be absent'
     definitions = next(element for element in root if name(element) == 'defs')
     gradients = {element.get('id'): element for element in root.iter() if name(element) in ('radialGradient','linearGradient')}
-    assert set(gradients) == {'room-wall','room-cool','room-rose','room-floor','room-corner','composer-blend'}, label + ': background must use only its controlled gradients'
+    assert set(gradients) == {'room-wall','room-cool','room-rose','room-floor','room-corner','composer-blend','chat-fade'}, label + ': background must use only its controlled gradients'
     assert all(element in definitions for element in gradients.values()), label + ': background gradients must be defined directly at root'
     wall = gradients['room-wall']
     assert name(wall) == 'linearGradient' and [wall.get(key) for key in ('x1','y1','x2','y2')] == ['0','0','0','1'], label + ': wall must shade continuously from top to bottom'
@@ -485,8 +485,8 @@ def check_scene(document, root):
     for stop,offset,opacity in zip(corner,[0,.13,.87,1],[.1,0,0,.1]):
         assert math.isclose(float(stop.get('offset')),offset) and stop.get('stop-color') == paints['shade'] and math.isclose(float(stop.get('stop-opacity')),opacity), label + ': corner shade differs from the conservative contrast bound'
     background = [element for element in root if name(element) == 'rect']
-    assert [element.get('fill') for element in background] == ['url(#room-wall)','url(#room-cool)','url(#room-rose)','url(#room-floor)','url(#room-corner)'], label + ': full-canvas background layers must retain their order'
-    assert all(element.get('width') == '100%' and element.get('height') == '100%' and element.get('mask') is None for element in background), label + ': continuous background may not be clipped, masked, or replaced with a flat text stripe'
+    assert [element.get('fill') for element in background] == ['url(#room-wall)','url(#room-cool)','url(#room-rose)','url(#room-floor)','url(#room-corner)','url(#composer-blend)'], label + ': full-canvas background layers must retain their order'
+    assert all(element.get('width') == '100%' and element.get('height') == '100%' and element.get('mask') is None for element in background[:-1]), label + ': continuous background may not be clipped, masked, or replaced with a flat text stripe'
     masks = [element for element in root.iter() if name(element) == 'mask']
     assert len(masks) == 1, label + ': exactly one art-only chat protection mask expected'
     mask = masks[0]
@@ -496,25 +496,26 @@ def check_scene(document, root):
     assert name(white) == 'rect' and white.get('fill') == 'white' and white.get('width') == '100%' and white.get('height') == '100%', label + ': art should remain visible outside the chat lane'
     assert name(center) == 'svg' and center.get('x') == '50%' and center.get('width') == '1' and center.get('height') == '100%' and center.get('overflow') == 'visible' and len(center) == 1, label + ': protected lane must be centered in viewport coordinates'
     black = center[0]
-    assert name(black) == 'rect' and black.get('x') == '-340' and black.get('width') == '680' and black.get('height') == '100%' and black.get('fill') == 'black' and math.isclose(float(black.get('opacity')),.8), label + ': 680px lane must limit only art to .20 opacity'
+    assert name(black) == 'rect' and black.get('x') == '-610' and black.get('width') == '1175' and black.get('height') == '100%' and black.get('fill') == 'url(#chat-fade)' and math.isclose(float(black.get('opacity')),.8), label + ': rail-aware lane must limit only art to .20 opacity'
     art_groups = [element for element in root if element.get('mask') == 'url(#chat-protection)']
     assert len(art_groups) == 1 and name(art_groups[0]) == 'g', label + ': protection mask must wrap only the art group'
     margins = list(art_groups[0])
-    assert len(margins) == 2 and all(name(element) == 'svg' and element.get('width') == '38%' for element in margins) and sorted(element.get('x') for element in margins) == ['0','62%'], label + ': art margins must leave the central 24% empty'
-    for margin in margins:
-        side = 'left' if margin.get('x') == '0' else 'right'
-        expected_box = '-150 20 320 1000' if side == 'left' else '-60 20 320 1000'
-        assert margin.get('overflow') == 'hidden' and margin.get('viewBox') == expected_box, label + ': complete rooms must render at the selected smaller scale'
+    assert [margin.get('data-room') for margin in margins] == ['left','right'], label + ': independent side panels required'
+    for side, anchor in zip(['left','right'], margins):
+        assert anchor.get('height') == '74%' and anchor.get('overflow') == 'visible' and len(anchor) == 1, label + ': responsive edge anchor required'
+        assert anchor.get('x') == ('0' if side == 'left' else '100%'), label + ': edge anchor must preserve rail clearance'
+        margin = anchor[0]
+        assert margin.get('x') == ('246' if side == 'left' else '-554') and margin.get('width') == '220', label + ': room must remain inside default rails'
+        assert name(margin) == 'svg' and margin.get('overflow') == 'hidden' and margin.get('viewBox') == '-8 20 280 770', label + ': bounded art panel required'
         validate_art({'label':label,'kind':'scene','paint_values':paints},margin,patterns)
         authored = [element for element in margin if element.get('data-dither')]
         assert len(authored) == 1 and canonical(authored[0],paints) == canonical(art_sources[document['scene']+'/'+side][0],paints), label + ': room/body/eye geometry changed beyond blink wrapping'
-    footer = [element for element in root if name(element) == 'svg' and element.get('y') == '100%']
-    assert len(footer) == 1 and footer[0].get('overflow') == 'visible' and len(footer[0]) == 1, label + ': footer blend must be bottom anchored'
+    footer = background[-1]
     fade = gradients['composer-blend']
     assert [stop.get('stop-color') for stop in fade] == [paints['wallmid']]*3, label + ': footer must match native surface colors'
     assert [stop.get('stop-opacity','1') for stop in fade] == ['0','1','1'], label + ': footer blend must become opaque before expanded composer'
-    assert footer[0][0].get('y') == '-280' and footer[0][0].get('height') == '280' and footer[0][0].get('fill') == 'url(#composer-blend)', label + ': footer blend must remain within reserved clearance'
-    assert all(element is definitions or element in background or element in art_groups or element in footer for element in root), label + ': unexpected graphics could introduce a stripe or escape the art margins'
+    assert footer.get('y') == '72%' and footer.get('height') == '28%', label + ': footer must scale with the viewport'
+    assert all(element is definitions or element in background or element in art_groups or name(element) == 'style' for element in root), label + ': unexpected root drawing'
     labels = [element.get('data-motion') for element in root.iter() if element.get('data-motion')]
     assert sorted(labels) == (sorted([document['scene']+'-left',document['scene']+'-right']) if document['motion'] else []), label + ': environmental motion must occur once per side only when enabled'
     actors = [element for element in root.iter() if element.get('data-actor')]
@@ -552,7 +553,7 @@ for document in json.load(sys.stdin):
 assert len(used_art_roles) >= 3, 'Collection must use multiple actual semantic freckle colors'
 assert glass_windows >= 1, 'Expected actual upstream graduated glass recipe in room windows'
 print('Verified reference freckle paints: ' + ', '.join(sorted(used_art_roles)))
-print('Validated original dot ratios at .45 scale, room/eye fingerprints, pane-clipped near/far rain, all 25 art layers and 72 outputs; continuous background is unmasked and the protected 680px art opacity is .20.')
+print('Validated original dot ratios at .45 scale, room/eye fingerprints, pane-clipped near/far rain, all 25 art layers and 72 outputs; continuous background is unmasked and the overlap art opacity is .20.')
 `;
 const validation = spawnSync('python3', ['-c', python], { input: JSON.stringify(documents), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 if (validation.error) throw validation.error;

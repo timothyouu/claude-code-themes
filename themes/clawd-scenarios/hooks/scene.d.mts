@@ -3,4 +3,4 @@ export type Palette = { bg: string; walltop: string; wallmid: string; wallbottom
 export type Scenario = { title: string; description: string; accent: string; light: string; dark: string; left: () => string; right: () => string }
 export const SCENARIOS: Readonly<Record<ScenarioKey, Scenario>>
 export function paletteFor(key: ScenarioKey, appearance?: Appearance): Palette
-export function buildScene(key?: ScenarioKey, appearance?: Appearance, motion?: boolean): string
+export function buildScene(key?: ScenarioKey, appearance?: Appearance, motion?: boolean, surface?: "desktop" | "mobile"): string
