@@ -6,7 +6,7 @@ const details = {
     ['pour-over', 464, 'M7 47h46v6H7zM14 14h30L35 30H22zM23 32h16l4 13H19z', 'M10 13h38m-9 20 8 1q4 5-5 8', 'M29 4v7', 'drip'],
   ],
   heart: [
-    ['bouquet-wrapping', 320, 'M13 31l31 4-11 25H23zM10 55h42v5H10z', 'M24 34 18 13m13 21V9m6 25 10-19M18 13l-5-3 2-5 6 3zm13-4-4-4 5-4 4 4zm16 6-4-3 3-5 5 3Z', 'M16 46q12-8 26 1', 'glimmer'],
+    ['bouquet-wrapping', 320, 'M10 28l37 4-13 29H23z', 'M23 33 16 18m14 14V16m6 17 9-12M16 19q-9 0-8-8 8-7 16 0 2 7-8 8Zm14-3q-10 0-9-8 8-8 17 0 2 7-8 8Zm16 5q-8 0-8-7 7-7 14 0 2 6-6 7Z', 'M16 46q12-8 26 1', 'glimmer'],
     ['letter-drop', 453, 'M8 47h44v12H8zM11 22h38v23H11z', 'M12 23l18 13 18-13M18 53h24', 'M26 15q-9-9-4-13 5-4 8 3 3-7 8-3 5 4-4 13l-4 4Z', 'float'],
   ],
   headphones: [
@@ -19,7 +19,7 @@ const details = {
   ],
   wand: [
     ['potion-bench', 423, 'M9 49h43v7H9zM24 10h13v6h-3v10l12 16v6H15v-6l12-16V16h-3z', 'M20 39q9-5 20 0', 'M28 32h3m4-8h3m-9-6h3', 'float'],
-    ['hourglass', 336, 'M11 5h38v6H11zM11 56h38v6H11z', 'M16 11c0 12 4 13 14 21-10 9-14 10-14 24m28-45c0 12-4 13-14 21 10 9 14 10 14 24M19 49l11-9 11 9Z', 'M29 31v8', 'drip'],
+    ['hourglass', 336, 'M9 5h42v6H9zM9 56h42v6H9z', 'M16 11c0 12 4 13 14 21-10 9-14 10-14 24m28-45c0 12-4 13-14 21 10 9 14 10 14 24M19 49l11-9 11 9Z', 'M29 31v8', 'drip'],
   ],
   lightbulb: [
     ['test-meter', 319, 'M5 11h50v48H5z', 'M11 17h38v22H11zM16 29q14-15 28 0M15 47h11m11 0h7', 'M30 34l10-10', 'rock', '30 34'],
@@ -62,5 +62,5 @@ const movement = {
 
 export function sceneActivity(key, side, motion) {
   const [name, y, body, outline, accent, effect, pivot] = details[key][side === 'left' ? 0 : 1];
-  return `<g data-activity="${name}" transform="translate(0 ${y})"><path d="${body}" fill="var(--panel)" fill-opacity=".32"/><path d="${body}${outline}" fill="none" stroke="var(--line)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0 3.4"/><g>${motion ? movement[effect](pivot) : ''}<path d="${accent}" fill="none" stroke="var(--warm)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 3.4"/></g></g>`;
+  return `<g data-activity="${name}" transform="translate(0 ${y})"><path d="${body}" fill="var(--panel)" fill-opacity=".32"/><path d="${body}${outline}" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 3.5"/><g>${motion ? movement[effect](pivot) : ''}<path d="${accent}" fill="none" stroke="var(--warm)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 3.4"/></g></g>`;
 }
