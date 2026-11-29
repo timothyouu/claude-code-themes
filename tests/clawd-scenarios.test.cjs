@@ -96,8 +96,8 @@ test('all scenes match native footer colors and reserve composer clearance', asy
     assert.equal(look.backdrop.glass, false);
     const svg=buildScene(scene,appearance,true);
     assert.match(svg,/composer-blend/);
-    assert.match(svg,/viewBox="-150 20 320 1000"/);
-    assert.match(svg,/viewBox="-60 20 320 1000"/);
+    assert.match(svg,/data-room="left"/);
+    assert.match(svg,/data-room="right"/);
     assert.equal(look.colors.inputs.light['gray-20'].toLowerCase(),paletteFor(scene,'light').wallmid);
     assert.equal(look.colors.inputs.dark['gray-900'].toLowerCase(),paletteFor(scene,'dark').wallmid);
     assert.equal(look.colors.inputs.light['gray-10'].toLowerCase(),paletteFor(scene,'light').wallmid);
@@ -183,8 +183,7 @@ test('all scenes have resolved live motion and distinct readable light/dark pale
       assert(svg.startsWith('<svg'));
       assert.match(svg, /<animate/);
       assert(!svg.includes('var(--'));
-      assert(!svg.includes('@media'));
-      assert(!svg.includes('<style'));
+      assert(!svg.includes('prefers-color-scheme'));
       assert(!buildScene(key, scheme, false).includes('<animate'));
     }
     for (const scheme of ['light', 'dark']) {
@@ -206,12 +205,9 @@ test('continuous gradient wall stays behind protected chat furniture', async () 
     assert(!svg.includes('room-print') && !svg.includes('wall-print'), 'no dotted wallpaper');
     assert.match(svg, /<linearGradient id="room-wall"/);
     for (const layer of ['wall','cool','rose','floor','corner']) assert(svg.includes(`width="100%" height="100%" fill="url(#room-${layer})"`));
-    assert.match(svg, /<g mask="url\(#chat-protection\)"><svg x="0"/);
-    assert.match(svg, /<rect x="-340" width="680" height="100%" fill="black" opacity=".80"/);
-    assert.match(svg, /<svg x="0" y="0" width="38%"/);
-    assert.match(svg, /<svg x="62%" y="0" width="38%"/);
-    assert.match(svg, /viewBox="-150 20 320 1000"/);
-    assert.match(svg, /viewBox="-60 20 320 1000"/);
+    assert.match(svg, /<g mask="url\(#chat-protection\)" data-desktop-rooms=""><svg data-room="left"/);
+    assert.match(svg, /x="-610" width="1175" height="100%" fill="url\(#chat-fade\)" opacity=".80"/);
+    assert.match(svg, /data-room="right"/);
     // Bound every possible continuous-lighting color, then allow 20% extreme
     // artwork through the mask. Peaks are conservatively allowed to coincide.
     const walls = ['walltop','wallmid','wallbottom'].map(role => channels(palette[role]));
@@ -232,7 +228,7 @@ test('self-contained gallery contains current twelve-scene appearance and motion
   const { buildScene } = await import(pathToFileURL(path.join(plugin, 'hooks/scene.mjs')));
   assert.deepEqual(Object.keys(data), expected);
   for (const key of expected) for (const appearance of ['light', 'dark']) for (const motion of [true, false]) {
-    assert.equal(data[key].sources[appearance][motion ? 'motion' : 'still'], buildScene(key, appearance, motion));
+    assert.equal(data[key].sources[appearance][motion ? 'motion' : 'still'], buildScene(key, appearance, motion, 'mobile'));
   }
   assert(html.includes('Sample conversation · Preview only'));
   for (const control of ['light', 'dark', 'motion', 'chat', 'download', 'scene-select', 'scene-list']) {

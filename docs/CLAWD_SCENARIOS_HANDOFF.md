@@ -67,3 +67,13 @@ The shared renderer reserves 240 vertical art units beneath furniture (1000-unit
 Verified in the maximized 1707 x 1019 Claude window with the sidebar open: coffee in light and dark mode, each with an eight-line unsent draft. The complete mascot remained above the composer, messages were readable, and rain/steam remained visible. Local screenshots are in the Windows workspace under claude-scenarios/composer-proof; private chat captures are not published. Restored coffee auto motion and the original unsent draft.
 
 Twenty tests, strict native SDK TypeScript, artwork validation, and native plugin validation pass. Automated coverage checks all twelve scenes and light/dark/automatic modes; this fix did not repeat native visual checks of every scene. Previous scene captures predate this layout change.
+
+## Sidebar layout audit
+
+The three-agent review verified that the 319px right rail could hide all twelve mascots, that the transcript could move outside its contrast mask, and that the fixed footer blend could erase artwork in compact windows. It also reproduced an animation reset when toggling gallery sample chat.
+
+The desktop renderer now uses window-edge SVG anchors with room for the default rails, modeled on Rainy Window's independent anchors. The contrast mask covers the transcript positions for both rails. Shorter desktop windows shrink the rooms vertically, and desktop widths below 1020px show the gradient alone. Mobile and the gallery keep the edge composition. The footer blend is proportional, and gallery chat toggles preserve the existing SVG.
+
+Native Windows Claude Code 2.1.330 at 1707 × 1019 showed intact artwork through all four rail states across automatic dark café and light skateboard. The skateboard moved, the café cleared an eight-line draft, and the original settings and unsent draft were restored. The browser regression checks 288 simulated rail combinations across 12 scenes, 2 palettes, 3 sizes, and 4 rail states, with actor poses sampled at three times. It also checks compact fallback and gallery animation continuity. Run with `node scripts/verify-clawd-sidebar-layout.mjs /absolute/path/to/playwright` using an existing Playwright/Chromium installation.
+
+The renderer cannot read actual rail geometry. Rails resized beyond the tested clearances (246px left and 334px right) can cover artwork. The area behind possible chat positions is visibly subdued in both palettes.

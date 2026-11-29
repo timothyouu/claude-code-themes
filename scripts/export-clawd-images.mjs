@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const destination = path.join(root, 'assets/clawd-scenarios');
 await fs.mkdir(destination, { recursive: true });
 for (const [scene, appearance] of [['coffee', 'light'], ['skateboard', 'dark']]) {
-  const source = buildScene(scene, appearance, false).replace('width="100%" height="100%"', 'width="1920" height="1080"');
+  const source = buildScene(scene, appearance, false, 'mobile').replace('width="100%" height="100%"', 'width="1920" height="1080"');
   await sharp(Buffer.from(source)).png().toFile(path.join(destination, `${scene}-${appearance}.png`));
 }
 console.log('Exported two static scene previews from the shipped renderer.');
