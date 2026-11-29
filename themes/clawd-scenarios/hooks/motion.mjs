@@ -67,6 +67,18 @@ function dottedCloud() {
   return dotted('M0 17q0 -11 12 -9q5 -18 20 -10q12 -8 21 7q17 -1 17 13H0', ink, 2.2, 5);
 }
 
+// Keep these accents legible through the chat mask with appearance-aware ink.
+const glint = size => pixels(['  #  ', '  #  ', '#####', '  #  ', '  #  '], size);
+function halo(radius, seconds, offset = 0) {
+  const timing = loop(seconds, offset);
+  return `<g><animateTransform attributeName="transform" type="scale" values=".94;1.10;.94" ${timing}/><animate attributeName="opacity" values=".30;.95;.30" ${timing}/>${arc(radius, 20, 156, ink, 3.4)}${arc(radius, 202, 338, ink, 3.4)}</g>`;
+}
+function ribbonTail(x, y, direction, seconds) {
+  const tail = dotted('M0 0q14 11 1 23t-1 25', ink, 3.4, 4.5);
+  const ties = filled('M-8 8L6 13L-8 18ZM8 26L-5 31L8 36Z', ink);
+  return at(x, y, sway(tail + ties, direction * 19, 6, seconds));
+}
+
 const effects = {
   coffee: {
     left: () => windowRain('motion-coffee-left-glass', [[29,147,72,99],[117,147,72,99],[29,263,72,99],[117,263,72,99]]),
@@ -86,12 +98,12 @@ const effects = {
     right: () => dust(72, 720, 5, -34, -11, 2.4),
   },
   wand: {
-    left: () => at(194, 390, breathe(sparkle('var(--warm)'), 2.6)),
-    right: () => at(226, 596, turn(at(-16,-3,breathe(sparkle('var(--warm)'),2.4)) + at(2,-20,breathe(sparkle(),3.2,1)) + at(12,6,filled(square(0,0,3))), 7)),
+    left: () => at(191, 395, rise(glint(2.6), 11, -34, 4.6, 1.2)),
+    right: () => at(223, 594, turn(at(-20,-8,glint(3)) + at(10,-32,breathe(glint(2.4),3.8,1.3)) + at(16,10,filled(square(0,0,4))), 8)),
   },
   lightbulb: {
-    left: () => at(68,310,breathe(arc(22,185,350,'var(--warm)',2.5) + arc(30,190,345,'var(--warm)',2),2.8)),
-    right: () => at(182,85,breathe(arc(35,0,359,'var(--warm)',2.7) + arc(43,15,345,'var(--warm)',2),2.5)),
+    left: () => at(68, 310, halo(26, 4.8, 1.4)),
+    right: () => at(182, 85, halo(42, 4.8)),
   },
   magnifier: {
     left: () => windowRain('motion-magnifier-left-glass', [[36,308,77,75]]),
@@ -102,8 +114,8 @@ const effects = {
     right: () => at(126,322,turn(arc(38,10,105) + at(-29,20,sparkle('var(--warm)')),18)) + at(202,415,breathe(sparkle(),3.4,1)),
   },
   book: {
-    left: () => dust(68,470,4,10,-24,4.5),
-    right: () => `<g data-effect="reading-lamp-dust">${dust(164,538,6,-10,-32,4.5)}</g>`,
+    left: () => steam(69, 603),
+    right: () => at(130, 354, `<g data-effect="reading-page"><animateTransform attributeName="transform" type="rotate" values="0;0;-36;-48;0;0" keyTimes="0;.3;.49;.58;.77;1" ${loop(7.2)}/>${dotted('M0 28Q18 15 36 26M0 14Q17 1 36 13', ink, 3.1, 4.2)}</g>`),
   },
   bubble: {
     left: () => at(105,535,rise(arc(6,0,359,ink,2),8,-48,8,3)),
@@ -114,8 +126,8 @@ const effects = {
     right: () => at(45,299,sway(dottedCloud(),42,-4,18)),
   },
   kite: {
-    left: () => at(81,219,sway(dotted('M0 0q12 8 0 16t0 16',ink,2.5,4) + at(-3,11,pixels(['# #',' # ','# #'],1.5,'var(--warm)')),11,3,4)),
-    right: () => at(175,280,sway(dotted('M0 0q13 9 0 18t0 18',ink,2.5,4) + at(-4,12,pixels(['# #',' # ','# #'],1.8,'var(--warm)')),12,-3,4.5)),
+    left: () => ribbonTail(80, 222, 1, 5),
+    right: () => ribbonTail(175, 278, -1, 5.5),
   },
 };
 
