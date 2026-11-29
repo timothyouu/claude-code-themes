@@ -4,9 +4,10 @@
  * reference-texture.LICENSE. This adapts dotPaint, dotted, dline and halftone.
  */
 export const PITCH = 6;
+export const TEXTURE_SCALE = .85;
 export const RADII = Object.freeze([2.6, 2.1, 1.6, 1.15, .75]);
 
-export function createReferenceTexture(prefix, scale = .45) {
+export function createReferenceTexture(prefix, scale = TEXTURE_SCALE) {
   if (!(scale > 0 && scale <= 1)) throw new RangeError("Texture scale must be between zero and one.");
   const pitch = Number((PITCH * scale).toFixed(4));
   const scaled = value => Number((value * scale).toFixed(4));

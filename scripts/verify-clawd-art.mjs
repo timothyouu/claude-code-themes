@@ -86,20 +86,20 @@ assert.match(license, /THE SOFTWARE IS PROVIDED "AS IS"/);
 assert.match(fs.readFileSync(path.join(hooks, 'reference-texture.mjs'), 'utf8'), /Adapted from rainy-window\/hooks\/scene\.ts[\s\S]*reference-texture\.LICENSE/);
 const referenceLicense = path.resolve(path.dirname(referenceScene), '../LICENSE');
 if (fs.existsSync(referenceLicense)) assert.equal(license.trim(), fs.readFileSync(referenceLicense, 'utf8').trim());
-const textureScale = .45;
+const textureScale = .85;
 const texturePitch = PITCH * textureScale;
 const unitRecipe = createReferenceTexture('verifier-unit', 1);
 assert.match(unitRecipe.dline('M0 0L12 12', 'ink'), /stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 6"/);
 const recipe = createReferenceTexture('verifier-recipe', textureScale);
 const cachedPaints = expectedRadii.map((_radius, density) => recipe.dotPaint(density, 'cool'));
 assert.equal(recipe.dotPaint(2, 'cool'), cachedPaints[2], 'Identical density/paint must reuse its pattern');
-assert.match(recipe.dline('M0 0L12 12', 'ink'), /stroke-width="2.07" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 2.7"/);
-assert.match(recipe.dline('M0 0L12 12', 'ink', 3.8), /stroke-width="1.71"/);
-assert.deepEqual([...recipe.patterns().matchAll(/<circle[^>]*\br="([\d.]+)"/g)].map(match => Number(match[1])), expectedRadii.map(radius => Number((radius * textureScale).toFixed(4))), 'All rendered densities must scale from the original radii by .45');
+assert.match(recipe.dline('M0 0L12 12', 'ink'), /stroke-width="3.91" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 5.1"/);
+assert.match(recipe.dline('M0 0L12 12', 'ink', 3.8), /stroke-width="3.23"/);
+assert.deepEqual([...recipe.patterns().matchAll(/<circle[^>]*\br="([\d.]+)"/g)].map(match => Number(match[1])), expectedRadii.map(radius => Number((radius * textureScale).toFixed(4))), 'All rendered densities must scale from the original radii by .85');
 assert([...recipe.patterns().matchAll(/<pattern\b[^>]*>/g)].every(match => match[0].includes(`width="${texturePitch}"`) && match[0].includes(`height="${texturePitch}"`)));
 const defaultRecipe = createReferenceTexture('verifier-default');
 defaultRecipe.dotPaint(0, 'ink');
-assert.match(defaultRecipe.patterns(), /width="2.7" height="2.7"/);
+assert.match(defaultRecipe.patterns(), /width="5.1" height="5.1"/);
 const defaultRings = recipe.halftone((scale, density) => `<rect data-test-scale="${scale}" data-test-density="${density}" fill="var(--cool)"/>`);
 assert.deepEqual([...defaultRings.matchAll(/data-test-scale="([\d.]+)" data-test-density="(\d+)"/g)].map(match => [Number(match[1]), Number(match[2])]), [[1.5,3],[1.25,2],[1,0]]);
 assert(!defaultRings.includes('fill="var(--'), 'Halftone layers must use actual dot patterns');
@@ -132,16 +132,17 @@ for (const key of expected) {
     const palette = paletteFor(key, mode);
     // Bound each channel independently across the continuous wall and every
     // optional glow/shade. This deliberately permits all radial peaks to
-    // coincide, then adds worst-case art at the protected lane's .20 opacity.
+    // coincide, then adds worst-case art at the protected lane's appearance-specific opacity.
     const stops = ['walltop', 'wallmid', 'wallbottom'].map(role => rgb(palette[role]));
     const choose = mode === 'light' ? Math.min : Math.max;
     let gradientBound = [0, 1, 2].map(channel => choose(...stops.map(color => color[channel])));
-    for (const [role, alpha] of [['glowcool', .22], ['glowrose', .15], ['glowfloor', .22], ['shade', .10]]) {
+    for (const [role, alpha] of [['glowcool', .22], ['glowrose', .15], ['glowfloor', .22], ['shade', .10], ['shade', .055], ['depth', .075]]) {
       const color = rgb(palette[role]);
       gradientBound = gradientBound.map((channel, index) => choose(channel, channel * (1-alpha) + color[index] * alpha));
     }
     const extreme = mode === 'light' ? 0 : 255;
-    const worstBackground = gradientBound.map(channel => channel * .8 + extreme * .2);
+    const artOpacity = mode === 'light' ? .33 : .27;
+    const worstBackground = gradientBound.map(channel => channel * (1 - artOpacity) + extreme * artOpacity);
     for (const role of ['ink', 'soft']) {
       const ratio = contrast(rgb(palette[role]), worstBackground);
       weakest = Math.min(weakest, ratio);
@@ -167,8 +168,8 @@ for (const key of expected) {
       assert(!svg.includes('var(--'), `${key}/${mode}: unresolved CSS variables`);
       assert(!svg.includes('undefined') && !svg.includes('NaN'), `${key}/${mode}: invalid generated values`);
       assert.equal(/<animate(?:Transform|Motion)?\b/.test(svg), motion, `${key}/${mode}: motion flag must govern animation`);
-      const paint_values = Object.fromEntries(['ink', 'soft', 'cool', 'accent', 'warm', 'leaf', 'panel', 'line', 'paper', 'walltop', 'wallmid', 'wallbottom', 'glowcool', 'glowrose', 'glowfloor', 'shade'].map(role => [role, mode === 'auto' ? `light-dark(${paletteFor(key, 'light')[role]},${paletteFor(key, 'dark')[role]})` : paletteFor(key, mode)[role]]));
-      documents.push({ label: `${key}/${mode}/${motion ? 'motion' : 'still'}`, svg, kind: 'scene', scene: key, motion, paint_values });
+      const paint_values = Object.fromEntries(['ink', 'soft', 'cool', 'accent', 'warm', 'leaf', 'panel', 'line', 'paper', 'walltop', 'wallmid', 'wallbottom', 'glowcool', 'glowrose', 'glowfloor', 'shade', 'depth'].map(role => [role, mode === 'auto' ? `light-dark(${paletteFor(key, 'light')[role]},${paletteFor(key, 'dark')[role]})` : paletteFor(key, mode)[role]]));
+      documents.push({ label: `${key}/${mode}/${motion ? 'motion' : 'still'}`, svg, kind: 'scene', scene: key, appearance: mode, motion, paint_values });
     }
   }
   console.log(`${key}: original room contours present; protected-lane contrast ≥ ${weakest.toFixed(2)}:1`);
@@ -201,7 +202,7 @@ def name(element):
 
 ART_ROLES = {'ink', 'soft', 'cool', 'accent', 'warm', 'leaf', 'panel', 'line', 'paper'}
 RADII = [2.6, 2.1, 1.6, 1.15, .75]
-TEXTURE_SCALE = .45
+TEXTURE_SCALE = .85
 TEXTURE_PITCH = 6 * TEXTURE_SCALE
 used_art_roles = set()
 art_sources = {}
@@ -330,7 +331,7 @@ def validate_art(document, root, global_patterns=None):
     for pattern in local_patterns.values():
         role = pattern.get('data-paint')
         assert role in ART_ROLES, label + ': density pattern needs known semantic or mascot paint'
-        assert math.isclose(float(pattern.get('width')),TEXTURE_PITCH) and math.isclose(float(pattern.get('height')),TEXTURE_PITCH) and pattern.get('patternUnits') == 'userSpaceOnUse', label + ': rendered freckle pitch must be .45 of upstream'
+        assert math.isclose(float(pattern.get('width')),TEXTURE_PITCH) and math.isclose(float(pattern.get('height')),TEXTURE_PITCH) and pattern.get('patternUnits') == 'userSpaceOnUse', label + ': rendered freckle pitch must be .85 of upstream'
         assert len(pattern) == 1 and name(pattern[0]) == 'circle', label + ': real reference patterns contain one dot only, with no wash rectangle'
         density = int(pattern.get('data-density', '-1'))
         assert 0 <= density < 5 and pattern.get('data-texture') == 'density-' + str(density), label + ': missing exact reference density metadata'
@@ -389,14 +390,14 @@ def validate_art(document, root, global_patterns=None):
                     # not continuous furniture outlines.
                     validate_crossed_eyes(element,label)
                 elif document['kind'] in ('art', 'actor'):
-                    assert element.get('data-texture') == 'dline' and element.get('stroke-dasharray') == '0 2.7' and element.get('stroke-linecap') == 'round' and element.get('stroke-linejoin') == 'round', label + ': authored strokes must use the upstream dotted-line recipe, not continuous outlines'
+                    assert element.get('data-texture') == 'dline' and element.get('stroke-dasharray') == '0 5.1' and element.get('stroke-linecap') == 'round' and element.get('stroke-linejoin') == 'round', label + ': authored strokes must use the upstream dotted-line recipe, not continuous outlines'
                     printed_edges.append(element)
             if tag in ('circle', 'ellipse') or (tag == 'path' and re.search('[AaCcQqSsTt]', element.get('d', ''))):
                 rounded.append(element)
         if element.get('data-texture') == 'printed-edge':
             assert 4.4*TEXTURE_SCALE-.0001 <= float(element.get('stroke-width','0')) <= 4.6*TEXTURE_SCALE+.0001, label + ': printed edges must scale from the original dot widths'
         if element.get('data-texture') == 'dline':
-            assert element.get('stroke-dasharray') == '0 2.7' and element.get('stroke-linecap') == 'round' and element.get('stroke-linejoin') == 'round', label + ': adapted dotted lines differ from upstream pitch/caps'
+            assert element.get('stroke-dasharray') == '0 5.1' and element.get('stroke-linecap') == 'round' and element.get('stroke-linejoin') == 'round', label + ': adapted dotted lines differ from upstream pitch/caps'
         if element.get('data-mascot'):
             assert re.fullmatch(r'[MmLlHhVvZz0-9.,+\-\s]+', element.get('d', '')), label + ': mascot pixel silhouette was altered'
             if element.get('data-mascot') == 'body':
@@ -467,14 +468,14 @@ def check_scene(document, root):
     assert 'room-print' not in patterns and not any(element.get('data-texture') == 'wall-print' for element in root.iter()), label + ': background wallpaper dots must be absent'
     definitions = next(element for element in root if name(element) == 'defs')
     gradients = {element.get('id'): element for element in root.iter() if name(element) in ('radialGradient','linearGradient')}
-    assert set(gradients) == {'room-wall','room-cool','room-rose','room-floor','room-corner','composer-blend','chat-fade'}, label + ': background must use only its controlled gradients'
+    assert set(gradients) == {'room-wall','room-cool','room-rose','room-floor','room-corner','room-floor-edge','composer-blend'}, label + ': background must use only its controlled gradients'
     assert all(element in definitions for element in gradients.values()), label + ': background gradients must be defined directly at root'
     wall = gradients['room-wall']
     assert name(wall) == 'linearGradient' and [wall.get(key) for key in ('x1','y1','x2','y2')] == ['0','0','0','1'], label + ': wall must shade continuously from top to bottom'
     assert len(wall) == 3, label + ': wall needs its three graduated colors'
     for stop, offset, role in zip(wall,[0,.55,1],['walltop','wallmid','wallbottom']):
         assert name(stop) == 'stop' and math.isclose(float(stop.get('offset')),offset) and stop.get('stop-color') == paints[role] and float(stop.get('stop-opacity','1')) == 1, label + ': wall stop differs from its semantic palette'
-    for identity, role, alpha, cx, cy, radius in [('room-cool','glowcool',.22,.9,.2,.6),('room-rose','glowrose',.15,.12,.14,.55),('room-floor','glowfloor',.22,.5,1.05,.7)]:
+    for identity, role, alpha, cx, cy, radius in [('room-cool','glowcool',.22,.5,.12,.72),('room-rose','glowrose',.15,.5,.57,.69),('room-floor','glowfloor',.22,.5,.77,.65)]:
         gradient = gradients[identity]
         assert name(gradient) == 'radialGradient' and all(math.isclose(float(gradient.get(key)),expected) for key,expected in [('cx',cx),('cy',cy),('r',radius)]), label + ': atmospheric glow geometry differs from contrast assumptions'
         assert len(gradient) == 3, label + ': glow must have three continuous fade stops'
@@ -482,30 +483,41 @@ def check_scene(document, root):
             assert name(stop) == 'stop' and math.isclose(float(stop.get('offset')),offset) and stop.get('stop-color') == paints[role] and math.isclose(float(stop.get('stop-opacity')),opacity), label + ': glow paint/opacity differs from contrast assumptions'
     corner = gradients['room-corner']
     assert name(corner) == 'linearGradient' and len(corner) == 4, label + ': edge shade must be continuous'
-    for stop,offset,opacity in zip(corner,[0,.13,.87,1],[.1,0,0,.1]):
+    for stop,offset,opacity in zip(corner,[0,.30,.70,1],[.1,0,0,.1]):
         assert math.isclose(float(stop.get('offset')),offset) and stop.get('stop-color') == paints['shade'] and math.isclose(float(stop.get('stop-opacity')),opacity), label + ': corner shade differs from the conservative contrast bound'
     background = [element for element in root if name(element) == 'rect']
-    assert [element.get('fill') for element in background] == ['url(#room-wall)','url(#room-cool)','url(#room-rose)','url(#room-floor)','url(#room-corner)','url(#composer-blend)'], label + ': full-canvas background layers must retain their order'
-    assert all(element.get('width') == '100%' and element.get('height') == '100%' and element.get('mask') is None for element in background[:-1]), label + ': continuous background may not be clipped, masked, or replaced with a flat text stripe'
+    assert [element.get('fill') for element in background] == ['url(#room-wall)','url(#room-cool)','url(#room-rose)','url(#room-floor)','url(#room-corner)','url(#room-floor-edge)','url(#composer-blend)'], label + ': full-canvas background layers must retain their order'
+    assert all(element.get('width') == '100%' and element.get('height') == '100%' and element.get('mask') is None for element in background[:-2]), label + ': continuous background may not be clipped, masked, or replaced with a flat text stripe'
     masks = [element for element in root.iter() if name(element) == 'mask']
+    floor_edge = gradients['room-floor-edge']
+    assert len(floor_edge) == 2 and [stop.get('stop-opacity') for stop in floor_edge] == ['.055','0'], label + ': floor transition must remain subtle'
+    assert all(stop.get('stop-color') == paints['shade'] for stop in floor_edge), label + ': floor edge must use the room shade'
+    assert background[-2].get('y') == '70%' and background[-2].get('height') == '2%', label + ': floor edge must remain above the composer blend'
     assert len(masks) == 1, label + ': exactly one art-only chat protection mask expected'
     mask = masks[0]
     assert mask.get('id') == 'chat-protection' and mask in definitions and mask.get('maskUnits') == 'userSpaceOnUse' and mask.get('width') == '100%' and mask.get('height') == '100%', label + ': art protection must use the full canvas'
-    assert len(mask) == 2, label + ': art mask must contain an exterior white field and a centered protected lane'
-    white, center = mask
-    assert name(white) == 'rect' and white.get('fill') == 'white' and white.get('width') == '100%' and white.get('height') == '100%', label + ': art should remain visible outside the chat lane'
-    assert name(center) == 'svg' and center.get('x') == '50%' and center.get('width') == '1' and center.get('height') == '100%' and center.get('overflow') == 'visible' and len(center) == 1, label + ': protected lane must be centered in viewport coordinates'
-    black = center[0]
-    assert name(black) == 'rect' and black.get('x') == '-610' and black.get('width') == '1175' and black.get('height') == '100%' and black.get('fill') == 'url(#chat-fade)' and math.isclose(float(black.get('opacity')),.8), label + ': rail-aware lane must limit only art to .20 opacity'
+    assert len(mask) == 2, label + ': art mask must contain two uniform fields'
+    white, protection = mask
+    assert name(white) == 'rect' and white.get('fill') == 'white' and white.get('width') == '100%' and white.get('height') == '100%', label + ': mask must cover the whole backdrop consistently'
+    alpha = '.67' if document['appearance'] == 'light' else '.73'
+    shield = 'light-dark(rgba(0,0,0,.67),rgba(0,0,0,.73))' if document['appearance'] == 'auto' else f'rgba(0,0,0,{alpha})'
+    assert name(protection) == 'rect' and protection.get('width') == '100%' and protection.get('height') == '100%' and protection.get('fill') == shield, label + ': both rooms must use equal contrast protection'
     art_groups = [element for element in root if element.get('mask') == 'url(#chat-protection)']
     assert len(art_groups) == 1 and name(art_groups[0]) == 'g', label + ': protection mask must wrap only the art group'
     margins = list(art_groups[0])
     assert [margin.get('data-room') for margin in margins] == ['left','right'], label + ': independent side panels required'
     for side, anchor in zip(['left','right'], margins):
-        assert anchor.get('height') == '74%' and anchor.get('overflow') == 'visible' and len(anchor) == 1, label + ': responsive edge anchor required'
+        assert anchor.get('height') == '74%' and anchor.get('overflow') == 'visible' and len(anchor) == 2, label + ': responsive edge anchor required'
         assert anchor.get('x') == ('0' if side == 'left' else '100%'), label + ': edge anchor must preserve rail clearance'
-        margin = anchor[0]
-        assert margin.get('x') == ('246' if side == 'left' else '-554') and margin.get('width') == '220', label + ': room must remain inside default rails'
+        margin, inner = anchor
+        assert inner.get('data-inner-room') == '' and inner.get('x') == ('506' if side == 'left' else '-650'), label + ': inner trim must adjoin the room'
+        assert inner.get('width') == '56' and inner.get('height') == '100%' and inner.get('overflow') == 'hidden', label + ': secondary detail must stay in its allotted side'
+        assert len(inner) == 1 and inner[0].get('data-activity'), label + ': each side must have a scene-specific prop'
+        prop = inner[0]
+        assert len(prop) == 3 and len(prop[2]) == (2 if document['motion'] else 1), label + ': each prop needs a still pose and only one animated detail'
+        if document['motion']:
+            assert name(prop[2][0]) in ('animate', 'animateTransform'), label + ': prop highlight must actually animate'
+        assert margin.get('x') == ('246' if side == 'left' else '-594') and margin.get('width') == '260', label + ': room must remain inside default rails'
         assert name(margin) == 'svg' and margin.get('overflow') == 'hidden' and margin.get('viewBox') == '-8 20 280 770', label + ': bounded art panel required'
         validate_art({'label':label,'kind':'scene','paint_values':paints},margin,patterns)
         authored = [element for element in margin if element.get('data-dither')]
@@ -515,7 +527,11 @@ def check_scene(document, root):
     assert [stop.get('stop-color') for stop in fade] == [paints['wallmid']]*3, label + ': footer must match native surface colors'
     assert [stop.get('stop-opacity','1') for stop in fade] == ['0','1','1'], label + ': footer blend must become opaque before expanded composer'
     assert footer.get('y') == '72%' and footer.get('height') == '28%', label + ': footer must scale with the viewport'
-    assert all(element is definitions or element in background or element in art_groups or name(element) == 'style' for element in root), label + ': unexpected root drawing'
+    depth = next(element for element in root if element.get('data-room-depth'))
+    expected_depth = 'outdoors' if document['scene'] in ('skateboard', 'cape', 'kite') else 'indoors'
+    assert depth.get('data-room-depth') == expected_depth and depth.get('opacity') == '.075' and depth.get('stroke') == paints['depth'], label + ': depth lines must stay subdued under chat'
+    assert all(band.get('width') == '100%' for band in depth) and len(depth) == 2, label + ': depth lines must span the scene'
+    assert all(element is depth or element is definitions or element in background or element in art_groups or name(element) == 'style' for element in root), label + ': unexpected root drawing'
     labels = [element.get('data-motion') for element in root.iter() if element.get('data-motion')]
     assert sorted(labels) == (sorted([document['scene']+'-left',document['scene']+'-right']) if document['motion'] else []), label + ': environmental motion must occur once per side only when enabled'
     actors = [element for element in root.iter() if element.get('data-actor')]
@@ -553,7 +569,7 @@ for document in json.load(sys.stdin):
 assert len(used_art_roles) >= 3, 'Collection must use multiple actual semantic freckle colors'
 assert glass_windows >= 1, 'Expected actual upstream graduated glass recipe in room windows'
 print('Verified reference freckle paints: ' + ', '.join(sorted(used_art_roles)))
-print('Validated original dot ratios at .45 scale, room/eye fingerprints, pane-clipped near/far rain, all 25 art layers and 72 outputs; continuous background is unmasked and the overlap art opacity is .20.')
+print('Validated original dot ratios at .85 scale, room/eye fingerprints, pane-clipped near/far rain, all 25 art layers and 72 outputs; continuous background is unmasked and the art opacity is uniform at .33 in light mode and .27 in dark mode.')
 `;
 const validation = spawnSync('python3', ['-c', python], { input: JSON.stringify(documents), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 if (validation.error) throw validation.error;
