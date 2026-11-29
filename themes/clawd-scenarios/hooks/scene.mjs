@@ -4,6 +4,7 @@ import { scenesA } from './scenes-a.mjs';
 import { scenesB } from './scenes-b.mjs';
 import { DITHERED_SCENES } from './dithered.mjs';
 import { sceneMotion } from './motion.mjs';
+import { sceneActivity } from './scene-activity.mjs';
 export const SCENARIOS = Object.freeze({ ...scenesA, ...scenesB });
 
 export function paletteFor(key, appearance = 'light') {
@@ -19,6 +20,7 @@ export function paletteFor(key, appearance = 'light') {
     glowrose: dark ? '#67357d' : '#efc9d6',
     glowfloor: dark ? '#8d513e' : '#f3d3b1',
     shade: dark ? '#080b1b' : '#c9b596',
+    depth: dark ? '#494763' : '#beaa94',
     ink: dark ? '#fffaf1' : '#1c1b23',
     soft: dark ? '#fff5e6' : '#27242a',
     accent: scene.accent,
@@ -40,20 +42,22 @@ function mascotEyes(markup, key, motion) {
 
 // Desktop draws the backdrop across the window, underneath both rails. Use
 // separate edge anchors like rainy-window, with room for the default rails.
-const DESKTOP_LAYOUT = '<style>@media (max-width: 1099px) { [data-desktop-rooms] { display: none } }</style>';
+const DESKTOP_LAYOUT = '<style>@media (max-width: 1099px) { [data-desktop-rooms] { display: none } } @media (max-width: 1219px) { [data-inner-room] { display: none } }</style>';
 
-function artPanel(side, contents, desktop) {
+function artPanel(side, contents, activity, desktop) {
   const left = side === 'left';
   const edge = left ? 'xMinYMax' : 'xMaxYMax';
   if (!desktop) {
-    return `<svg data-room="${side}" x="${left ? '0' : '68%'}" width="32%" height="100%" viewBox="0 20 270 1000" preserveAspectRatio="${edge} meet" overflow="hidden">${contents}</svg>`;
+    const activityX = left ? 270 : -60;
+    return `<svg data-room="${side}" x="${left ? '0' : '62%'}" width="38%" height="100%" viewBox="${left ? 0 : -60} 20 330 1000" preserveAspectRatio="${edge} meet" overflow="hidden">${contents}<g transform="translate(${activityX} 0)">${activity}</g></svg>`;
   }
   // Anchor a one-pixel SVG to each edge so inner offsets use SVG pixels.
   // Its percentage height scales clearance without CSS geometry properties,
   // which do not consistently resize nested SVG viewports.
   const anchor = left ? '0' : '100%';
   const x = left ? 246 : -594;
-  return `<svg data-room="${side}" x="${anchor}" width="1" height="74%" overflow="visible"><svg x="${x}" width="260" height="100%" viewBox="-8 20 280 770" preserveAspectRatio="${edge} meet" overflow="hidden">${contents}</svg></svg>`;
+  const inner = left ? 506 : -650;
+  return `<svg data-room="${side}" x="${anchor}" width="1" height="74%" overflow="visible"><svg x="${x}" width="260" height="100%" viewBox="-8 20 280 770" preserveAspectRatio="${edge} meet" overflow="hidden">${contents}</svg><svg data-inner-room="" x="${inner}" width="56" height="100%" viewBox="0 20 60 770" preserveAspectRatio="${edge} meet" overflow="hidden">${activity}</svg></svg>`;
 }
 
 function chatMask(appearance) {
@@ -63,6 +67,20 @@ function chatMask(appearance) {
   const dark = 'rgba(0,0,0,.73)';
   const shield = appearance === 'auto' ? `light-dark(${light},${dark})` : appearance === 'light' ? light : dark;
   return `<mask id="chat-protection" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="white"/><rect width="100%" height="100%" fill="${shield}"/></mask>`;
+}
+
+const OUTDOOR_SCENES = new Set(['skateboard', 'cape', 'kite']);
+
+function roomDepth(key) {
+  const outdoors = OUTDOOR_SCENES.has(key);
+  const upperY = outdoors ? '32%' : '7%';
+  const upper = outdoors
+    ? 'M0 28Q160 3 308 26T626 24T945 20T1262 28T1600 17M0 38Q191 30 367 42T729 38T1090 42T1444 36L1600 40'
+    : 'M0 14H1600M0 28H1600M0 43Q410 34 800 43T1600 43';
+  const lower = outdoors
+    ? 'M0 35Q386 6 800 37T1600 34M0 76Q385 47 800 77T1600 76'
+    : 'M0 33H1600M0 57H1600M0 85H1600M324 33L205 99M639 33L600 99M961 33L1000 99M1276 33L1395 99';
+  return `<g data-room-depth="${outdoors ? 'outdoors' : 'indoors'}" stroke="var(--depth)" stroke-width="1.6" fill="none" opacity=".075"><svg y="${upperY}" width="100%" height="4%" viewBox="0 0 1600 100" preserveAspectRatio="none"><path d="${upper}"/></svg><svg y="65%" width="100%" height="7%" viewBox="0 0 1600 100" preserveAspectRatio="none"><path d="${lower}"/></svg></g>`;
 }
 
 /** Keep environmental motion at the edges and protect the conversation lane. */
@@ -90,7 +108,7 @@ export function buildScene(key = 'coffee', appearance = 'auto', motion = true, s
   const floorEdge = '<linearGradient id="room-floor-edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--shade)" stop-opacity=".055"/><stop offset="1" stop-color="var(--shade)" stop-opacity="0"/></linearGradient>';
   const floor = '<rect y="70%" width="100%" height="2%" fill="url(#room-floor-edge)"/>';
   const footer = '<rect y="72%" width="100%" height="28%" fill="url(#composer-blend)"/>';
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="color-scheme:${appearance === 'auto' ? 'light dark' : appearance}" fill="none">${desktop ? DESKTOP_LAYOUT : ''}<defs><linearGradient id="room-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--walltop)"/><stop offset=".55" stop-color="var(--wallmid)"/><stop offset="1" stop-color="var(--wallbottom)"/></linearGradient>${lighting}${corner}${mask}${floorEdge}${footerFade}</defs><rect width="100%" height="100%" fill="url(#room-wall)"/><rect width="100%" height="100%" fill="url(#room-cool)"/><rect width="100%" height="100%" fill="url(#room-rose)"/><rect width="100%" height="100%" fill="url(#room-floor)"/><rect width="100%" height="100%" fill="url(#room-corner)"/>${floor}${footer}<g mask="url(#chat-protection)"${desktop ? ' data-desktop-rooms=""' : ''}>${artPanel('left', art.left + leftMotion, desktop)}${artPanel('right', rightArt + actor + rightMotion, desktop)}</g></svg>`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="color-scheme:${appearance === 'auto' ? 'light dark' : appearance}" fill="none">${desktop ? DESKTOP_LAYOUT : ''}<defs><linearGradient id="room-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--walltop)"/><stop offset=".55" stop-color="var(--wallmid)"/><stop offset="1" stop-color="var(--wallbottom)"/></linearGradient>${lighting}${corner}${mask}${floorEdge}${footerFade}</defs><rect width="100%" height="100%" fill="url(#room-wall)"/><rect width="100%" height="100%" fill="url(#room-cool)"/><rect width="100%" height="100%" fill="url(#room-rose)"/><rect width="100%" height="100%" fill="url(#room-floor)"/><rect width="100%" height="100%" fill="url(#room-corner)"/>${floor}${roomDepth(key)}${footer}<g mask="url(#chat-protection)"${desktop ? ' data-desktop-rooms=""' : ''}>${artPanel('left', art.left + leftMotion, sceneActivity(key, 'left', motion), desktop)}${artPanel('right', rightArt + actor + rightMotion, sceneActivity(key, 'right', motion), desktop)}</g></svg>`;
   svg = svg.replace(/var\(--([a-z]+)\)/g, (_match, name) => {
     if (!(name in colors)) throw new Error(`Unknown scene color: ${name}`);
     return appearance === 'auto' ? `light-dark(${light[name]},${dark[name]})` : colors[name];

@@ -136,7 +136,7 @@ for (const key of expected) {
     const stops = ['walltop', 'wallmid', 'wallbottom'].map(role => rgb(palette[role]));
     const choose = mode === 'light' ? Math.min : Math.max;
     let gradientBound = [0, 1, 2].map(channel => choose(...stops.map(color => color[channel])));
-    for (const [role, alpha] of [['glowcool', .22], ['glowrose', .15], ['glowfloor', .22], ['shade', .10], ['shade', .055]]) {
+    for (const [role, alpha] of [['glowcool', .22], ['glowrose', .15], ['glowfloor', .22], ['shade', .10], ['shade', .055], ['depth', .075]]) {
       const color = rgb(palette[role]);
       gradientBound = gradientBound.map((channel, index) => choose(channel, channel * (1-alpha) + color[index] * alpha));
     }
@@ -168,7 +168,7 @@ for (const key of expected) {
       assert(!svg.includes('var(--'), `${key}/${mode}: unresolved CSS variables`);
       assert(!svg.includes('undefined') && !svg.includes('NaN'), `${key}/${mode}: invalid generated values`);
       assert.equal(/<animate(?:Transform|Motion)?\b/.test(svg), motion, `${key}/${mode}: motion flag must govern animation`);
-      const paint_values = Object.fromEntries(['ink', 'soft', 'cool', 'accent', 'warm', 'leaf', 'panel', 'line', 'paper', 'walltop', 'wallmid', 'wallbottom', 'glowcool', 'glowrose', 'glowfloor', 'shade'].map(role => [role, mode === 'auto' ? `light-dark(${paletteFor(key, 'light')[role]},${paletteFor(key, 'dark')[role]})` : paletteFor(key, mode)[role]]));
+      const paint_values = Object.fromEntries(['ink', 'soft', 'cool', 'accent', 'warm', 'leaf', 'panel', 'line', 'paper', 'walltop', 'wallmid', 'wallbottom', 'glowcool', 'glowrose', 'glowfloor', 'shade', 'depth'].map(role => [role, mode === 'auto' ? `light-dark(${paletteFor(key, 'light')[role]},${paletteFor(key, 'dark')[role]})` : paletteFor(key, mode)[role]]));
       documents.push({ label: `${key}/${mode}/${motion ? 'motion' : 'still'}`, svg, kind: 'scene', scene: key, appearance: mode, motion, paint_values });
     }
   }
@@ -507,9 +507,16 @@ def check_scene(document, root):
     margins = list(art_groups[0])
     assert [margin.get('data-room') for margin in margins] == ['left','right'], label + ': independent side panels required'
     for side, anchor in zip(['left','right'], margins):
-        assert anchor.get('height') == '74%' and anchor.get('overflow') == 'visible' and len(anchor) == 1, label + ': responsive edge anchor required'
+        assert anchor.get('height') == '74%' and anchor.get('overflow') == 'visible' and len(anchor) == 2, label + ': responsive edge anchor required'
         assert anchor.get('x') == ('0' if side == 'left' else '100%'), label + ': edge anchor must preserve rail clearance'
-        margin = anchor[0]
+        margin, inner = anchor
+        assert inner.get('data-inner-room') == '' and inner.get('x') == ('506' if side == 'left' else '-650'), label + ': inner trim must adjoin the room'
+        assert inner.get('width') == '56' and inner.get('height') == '100%' and inner.get('overflow') == 'hidden', label + ': secondary detail must stay in its allotted side'
+        assert len(inner) == 1 and inner[0].get('data-activity'), label + ': each side must have a scene-specific prop'
+        prop = inner[0]
+        assert len(prop) == 3 and len(prop[2]) == (2 if document['motion'] else 1), label + ': each prop needs a still pose and only one animated detail'
+        if document['motion']:
+            assert name(prop[2][0]) in ('animate', 'animateTransform'), label + ': prop highlight must actually animate'
         assert margin.get('x') == ('246' if side == 'left' else '-594') and margin.get('width') == '260', label + ': room must remain inside default rails'
         assert name(margin) == 'svg' and margin.get('overflow') == 'hidden' and margin.get('viewBox') == '-8 20 280 770', label + ': bounded art panel required'
         validate_art({'label':label,'kind':'scene','paint_values':paints},margin,patterns)
@@ -520,7 +527,11 @@ def check_scene(document, root):
     assert [stop.get('stop-color') for stop in fade] == [paints['wallmid']]*3, label + ': footer must match native surface colors'
     assert [stop.get('stop-opacity','1') for stop in fade] == ['0','1','1'], label + ': footer blend must become opaque before expanded composer'
     assert footer.get('y') == '72%' and footer.get('height') == '28%', label + ': footer must scale with the viewport'
-    assert all(element is definitions or element in background or element in art_groups or name(element) == 'style' for element in root), label + ': unexpected root drawing'
+    depth = next(element for element in root if element.get('data-room-depth'))
+    expected_depth = 'outdoors' if document['scene'] in ('skateboard', 'cape', 'kite') else 'indoors'
+    assert depth.get('data-room-depth') == expected_depth and depth.get('opacity') == '.075' and depth.get('stroke') == paints['depth'], label + ': depth lines must stay subdued under chat'
+    assert all(band.get('width') == '100%' for band in depth) and len(depth) == 2, label + ': depth lines must span the scene'
+    assert all(element is depth or element is definitions or element in background or element in art_groups or name(element) == 'style' for element in root), label + ': unexpected root drawing'
     labels = [element.get('data-motion') for element in root.iter() if element.get('data-motion')]
     assert sorted(labels) == (sorted([document['scene']+'-left',document['scene']+'-right']) if document['motion'] else []), label + ': environmental motion must occur once per side only when enabled'
     actors = [element for element in root.iter() if element.get('data-actor')]
